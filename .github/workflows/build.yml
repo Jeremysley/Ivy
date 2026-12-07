@@ -46,13 +46,24 @@ jobs:
         working-directory: app-src
         run: gradle assembleDebug --no-daemon --stacktrace
 
+      - name: Check the APK is valid
+        run: |
+          APK=app-src/app/build/outputs/apk/debug/app-debug.apk
+          ls -l "$APK"
+          unzip -tq "$APK"
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)/apksigner
+          "$APKSIGNER" verify --verbose "$APK"
+          unzip -l "$APK" | grep -E "AndroidManifest.xml|classes.dex|libvosk.so" || true
+
       - name: Publish APK as a release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app-src/app/build/outputs/apk/debug/app-debug.apk ivy.apk
+          SIZE=$(stat -c %s ivy.apk)
+          SHA=$(sha256sum ivy.apk | cut -d' ' -f1)
           gh release create "build-${{ github.run_number }}" ivy.apk \
             --repo "${{ github.repository }}" \
             --title "Build ${{ github.run_number }}" \
-            --notes "Ivy debug APK"
+            --notes "Ivy v0.3. Size: $SIZE bytes. SHA-256: $SHA"
             
